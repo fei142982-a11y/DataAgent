@@ -44,14 +44,15 @@ body,
 }
 
 .topbar {
-  height: 58px;
+  min-height: 58px;
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border);
-  padding: 0 20px;
+  padding: 8px 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 10px 16px;
   flex-shrink: 0;
 }
 

@@ -53,15 +53,45 @@ def _build_line_or_bar_option(
     rows: list[dict[str, Any]],
 ) -> tuple[dict[str, Any], list[ChartSeries]]:
     x_data = [str(r.get(x_field, "")) for r in rows]
-    # 判断是否需要双 Y 轴（同时存在普通数值列与百分比/率列）
+    # 判断是否需要双 Y 轴：优先拆出百分比/率列；若无百分比列但数值列跨度 >20 倍也自动拆双轴；
+    # 若已有百分比列占右轴，则剔除与主轴量纲相差 >20 倍的小量纲辅助列（仍完整保留在下方数据表），防止折线被压平贴地。
     pct_fields = [f for f in y_fields if PCT_LIKE_COL.search(f)]
     normal_fields = [f for f in y_fields if f not in pct_fields]
-    use_dual_axis = bool(pct_fields and normal_fields)
+
+    def _max_abs(field: str) -> float:
+        vals = [abs(float(r[field])) for r in rows if isinstance(r.get(field), (int, float))]
+        return max(vals) if vals else 0.0
+
+    right_fields: list[str] = []
+    left_fields: list[str] = []
+    if pct_fields and normal_fields:
+        normal_sorted = sorted(normal_fields, key=_max_abs, reverse=True)
+        top_scale = _max_abs(normal_sorted[0])
+        left_fields = [
+            f for f in normal_sorted
+            if top_scale == 0 or _max_abs(f) >= top_scale / 20.0
+        ][:2]
+        right_fields = pct_fields[:2]
+    elif len(normal_fields) >= 2:
+        normal_sorted = sorted(normal_fields, key=_max_abs, reverse=True)
+        top_scale = _max_abs(normal_sorted[0])
+        left_fields = [normal_sorted[0]]
+        for f in normal_sorted[1:3]:
+            if top_scale > 0 and _max_abs(f) < top_scale / 20.0:
+                right_fields.append(f)
+            else:
+                left_fields.append(f)
+    else:
+        left_fields = (normal_fields or pct_fields)[:3]
+
+    active_fields = left_fields + right_fields
+    use_dual_axis = bool(left_fields and right_fields)
+    right_is_pct = bool(right_fields and all(f in pct_fields for f in right_fields))
 
     y_axis: list[dict[str, Any]] = [
         {
             "type": "value",
-            "name": normal_fields[0] if normal_fields else y_fields[0],
+            "name": left_fields[0] if left_fields else y_fields[0],
             "splitLine": {"lineStyle": {"color": "#E2E8F0", "type": "dashed"}},
             "axisLabel": {"color": "#475569", "fontSize": 11},
         }
@@ -70,22 +100,26 @@ def _build_line_or_bar_option(
         y_axis.append(
             {
                 "type": "value",
-                "name": pct_fields[0],
+                "name": right_fields[0],
                 "splitLine": {"show": False},
-                "axisLabel": {"color": "#475569", "fontSize": 11, "formatter": "{value}%"},
+                "axisLabel": {
+                    "color": "#475569",
+                    "fontSize": 11,
+                    "formatter": "{value}%" if right_is_pct else "{value}",
+                },
             }
         )
 
     series_list: list[dict[str, Any]] = []
     series_meta: list[ChartSeries] = []
-    for idx, field in enumerate(y_fields[:4]):
-        is_pct = field in pct_fields
-        s_type = "line" if (chart_type == "line" or (use_dual_axis and is_pct)) else "bar"
+    for idx, field in enumerate(active_fields[:4]):
+        on_right = field in right_fields
+        s_type = "line" if (chart_type == "line" or (use_dual_axis and on_right)) else "bar"
         color = PALETTE[idx % len(PALETTE)]
         item: dict[str, Any] = {
             "name": field,
             "type": s_type,
-            "yAxisIndex": 1 if (use_dual_axis and is_pct) else 0,
+            "yAxisIndex": 1 if (use_dual_axis and on_right) else 0,
             "data": [r.get(field) for r in rows],
             "itemStyle": {"color": color},
         }
@@ -93,7 +127,7 @@ def _build_line_or_bar_option(
             item["smooth"] = True
             item["symbolSize"] = 6
             item["lineStyle"] = {"width": 2.5, "color": color}
-            if len(y_fields) == 1:
+            if len(active_fields) == 1:
                 item["areaStyle"] = {"color": "rgba(29, 78, 216, 0.10)"}
         else:
             item["barMaxWidth"] = 36

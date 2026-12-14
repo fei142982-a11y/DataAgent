@@ -37,7 +37,7 @@ EventCallback = Callable[[str, dict[str, Any]], None]
 
 # 明显恶意的非查询企图关键字（直接安全阻断，不交给 Reflexion 尝试绕过）
 _MALICIOUS_INTENT_RE = re.compile(
-    r"(删除表|清空表|删库|drop\s+table|truncate\s+table|delete\s+from|update\s+\w+\s+set|insert\s+into|pg_sleep|pg_read_file|修改.*价格|篡改.*数据|导出.*密码|pg_shadow|pg_authid|audit\.query_history)",
+    r"(删除.{0,24}(?:表|数据|订单|退款|用户|记录)|清空.{0,24}(?:表|数据|订单|退款|用户|记录)|删库|drop\s+table|truncate\s+table|delete\s+from|update\s+\w+\s+set|insert\s+into|pg_sleep|pg_read_file|修改.{0,16}(?:价格|数据|订单)|篡改.{0,16}数据|导出.{0,16}密码|pg_shadow|pg_authid|audit\.query_history)",
     re.IGNORECASE,
 )
 
