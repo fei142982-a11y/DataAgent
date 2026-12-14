@@ -9,6 +9,12 @@
 
 ---
 
+## 运行界面预览
+
+![DataAgent 工作台实机界面](docs/dashboard-preview.png)
+
+---
+
 ## 系统架构
 
 ```mermaid
