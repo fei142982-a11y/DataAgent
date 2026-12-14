@@ -1,0 +1,24 @@
+# Secrets & local runtime
+.env
+backend/.env
+.local/
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.egg-info/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Eval transient outputs
+eval/results/*.tmp.json
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/settings.json
